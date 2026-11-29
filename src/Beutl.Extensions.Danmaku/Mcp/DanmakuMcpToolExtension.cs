@@ -167,13 +167,14 @@ public sealed class DanmakuMcpToolExtension : McpToolExtension
         },
         new(ExportFileTool,
             "Writes the comments of a danmaku object to a file in the tab-separated text format (UTF-8 with a BOM), "
-            + "which danmaku.import_file and the Danmaku tab read back. Overwrites an existing file.",
+            + "which danmaku.import_file and the Danmaku tab read back. An existing file is kept unless overwrite is true.",
             Schema($$"""
                 {
                   "type": "object",
                   "properties": {
                     {{IdProperty}},
-                    "path": { "type": "string", "description": "The absolute path of the file to write." }
+                    "path": { "type": "string", "description": "The absolute path of the file to write." },
+                    "overwrite": { "type": "boolean", "description": "Replaces the file when it already exists. Defaults to false." }
                   },
                   "required": ["path"],
                   "additionalProperties": false
@@ -423,12 +424,16 @@ public sealed class DanmakuMcpToolExtension : McpToolExtension
         JsonElement args = call.Arguments;
         DanmakuDrawable drawable = RequireTarget(RequireScene(call), OptionalString(args, "id"));
         string path = RequirePath(args);
+        bool overwrite = OptionalBool(args, "overwrite") ?? false;
+        if (!overwrite && File.Exists(path))
+            throw new ToolException($"'{path}' already exists. Pass overwrite: true to replace it.");
+
         // The list is immutable, so it can be written off the UI thread.
         DanmakuCommentList comments = drawable.Comments.Value;
         string objectId = drawable.Id.Value.ToString();
         try
         {
-            await Task.Run(() => CommentFile.Write(path, comments.Items), cancellationToken);
+            await Task.Run(() => CommentFile.Write(path, comments.Items, overwrite), cancellationToken);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

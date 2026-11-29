@@ -169,6 +169,12 @@ public class McpToolTests
         {
             JsonElement exported = Result(await CallAsync(f, "danmaku.export_file", new { path }));
             Assert.That(exported.GetProperty("commentCount").GetInt32(), Is.EqualTo(3));
+            string written = File.ReadAllText(path);
+
+            // An existing file is replaced only when the agent asks for it.
+            Assert.That(ErrorText(await CallAsync(f, "danmaku.export_file", new { path })), Does.Contain("already exists"));
+            Assert.That(File.ReadAllText(path), Is.EqualTo(written));
+            Result(await CallAsync(f, "danmaku.export_file", new { path, overwrite = true }));
 
             Result(await CallAsync(f, "danmaku.edit_comments", new { clear = true }));
             Assert.That(f.Drawable.Comments.Value.Count, Is.Zero);

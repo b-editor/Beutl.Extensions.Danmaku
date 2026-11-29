@@ -12,8 +12,11 @@ public static class CommentFile
     }
 
     /// <summary>Writes the comments in the text format, UTF-8 with a BOM so spreadsheet apps detect it.</summary>
-    public static void Write(string path, IEnumerable<DanmakuComment> comments)
+    /// <param name="overwrite">Whether an existing file is replaced; otherwise writing it fails with an <see cref="IOException"/>.</param>
+    public static void Write(string path, IEnumerable<DanmakuComment> comments, bool overwrite = true)
     {
-        File.WriteAllText(path, CommentWriter.ToText(comments), new System.Text.UTF8Encoding(true));
+        using var stream = new FileStream(path, overwrite ? FileMode.Create : FileMode.CreateNew, FileAccess.Write);
+        using var writer = new StreamWriter(stream, new System.Text.UTF8Encoding(true));
+        writer.Write(CommentWriter.ToText(comments));
     }
 }
