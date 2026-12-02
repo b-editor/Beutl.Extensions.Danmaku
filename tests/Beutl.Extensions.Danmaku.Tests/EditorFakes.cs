@@ -30,7 +30,7 @@ internal sealed class EditorFixture : IDisposable
             ZIndex = { Value = 2 },
         };
         Element.AddObject(Drawable);
-        Scene.AddChild(Element);
+        Scene.AddChild(Element, ElementOverlapHandling.Auto, autoAdjustDuration: true);
 
         // Wired like the editor's EditViewModel: the observer reports changes in the scene to the history.
         var sequence = new OperationSequenceGenerator();
@@ -73,7 +73,7 @@ internal sealed class EditorFixture : IDisposable
             ZIndex = { Value = 5 },
         };
         element.AddObject(drawable);
-        Scene.AddChild(element);
+        Scene.AddChild(element, ElementOverlapHandling.Auto, autoAdjustDuration: true);
         return drawable;
     }
 

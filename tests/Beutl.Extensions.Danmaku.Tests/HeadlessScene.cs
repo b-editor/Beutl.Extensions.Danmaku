@@ -7,6 +7,7 @@ using Beutl.Graphics;
 using Beutl.Graphics.Backend;
 using Beutl.Graphics.Rendering;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 
 namespace Beutl.Extensions.Danmaku.Tests;
@@ -36,7 +37,7 @@ internal static class HeadlessScene
                 ZIndex = { Value = layer++ },
             };
             element.AddObject(obj);
-            scene.AddChild(element);
+            scene.AddChild(element, ElementOverlapHandling.Auto, autoAdjustDuration: true);
         }
 
         return scene;
@@ -80,8 +81,18 @@ internal static class HeadlessScene
         scene.Uri = new Uri(Path.Combine(directory, "split.scene"));
         using var history = new HistoryManager(new OperationSequenceGenerator());
         Element[] before = scene.Children.ToArray();
-        new ElementStructureService(history, new EditorConfig()).Split(scene, [element], MediaTime.FromTimeSpan(at));
+        CreateStructureService(history).Split(scene, [element], MediaTime.FromTimeSpan(at));
         return scene.Children.Except(before).Single();
+    }
+
+    // Beutl's split service is internal, and only the editor hands it out. The tests still run that split rather than
+    // a copy of it, since they check what it tells the object about the cut.
+    private static IElementStructureService CreateStructureService(HistoryManager history)
+    {
+        Type type = typeof(IElementStructureService).Assembly
+            .GetType("Beutl.Editor.Services.ElementStructureService", throwOnError: true)!;
+        return (IElementStructureService)Activator.CreateInstance(
+            type, history, new EditorConfig(), new DecoderRegistry(new ExtensionConfig()))!;
     }
 
     /// <summary>Asserts that two frames are identical, pixel for pixel, and that they show something.</summary>
