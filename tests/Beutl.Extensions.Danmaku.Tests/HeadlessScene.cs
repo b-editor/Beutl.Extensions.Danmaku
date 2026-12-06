@@ -50,11 +50,17 @@ internal static class HeadlessScene
         return RenderThread.Dispatcher.Invoke(() =>
         {
             using var renderer = new SceneRenderer(scene, new SceneRenderServices(TestHost.Fonts), RenderIntent.Delivery);
-            CompositionFrame frame = renderer.Compositor.EvaluateGraphics(MediaTime.FromTimeSpan(time));
-            renderer.Render(frame);
-            using Bitmap snapshot = renderer.Snapshot();
-            return snapshot.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+            return Render(renderer, time);
         });
+    }
+
+    // Renders one frame with a renderer the caller keeps, as the editor's preview keeps one. Runs on the render thread.
+    public static Bitmap Render(SceneRenderer renderer, TimeSpan time)
+    {
+        CompositionFrame frame = renderer.Compositor.EvaluateGraphics(MediaTime.FromTimeSpan(time));
+        renderer.Render(frame);
+        using Bitmap snapshot = renderer.Snapshot();
+        return snapshot.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
     }
 
     public static (byte R, byte G, byte B, byte A) GetPixel(Bitmap bitmap, int x, int y)
