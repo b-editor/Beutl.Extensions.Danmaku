@@ -101,6 +101,7 @@ public sealed partial class DanmakuDrawable : Drawable, IOriginalDurationProvide
         private DanmakuFrameLayout? _layout;
         private TimeSpan _commentTime;
         private FontManager? _fonts;
+        private bool _fontRegistered;
 
         protected override Size MeasureCore(Size availableSize)
         {
@@ -156,6 +157,16 @@ public sealed partial class DanmakuDrawable : Drawable, IOriginalDurationProvide
             if (!ReferenceEquals(_fonts, context.Fonts))
             {
                 _fonts = context.Fonts;
+                changed = true;
+            }
+
+            // Beutl takes up font files as they come and go, so the font can be installed or removed while the object is
+            // shown. The layout measured the comments in the face that drew them until then, so it is made again.
+            bool fontRegistered = _fonts?.IsRegistered(FontFamily ?? Media.FontFamily.Default) == true;
+            if (fontRegistered != _fontRegistered)
+            {
+                _fontRegistered = fontRegistered;
+                _layout = null;
                 changed = true;
             }
 

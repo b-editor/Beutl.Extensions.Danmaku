@@ -1,6 +1,8 @@
 using System.Text.Json.Nodes;
+using Beutl.Configuration;
 using Beutl.Extensions.Danmaku.Comments;
 using Beutl.Extensions.Danmaku.Graphics;
+using Beutl.Graphics.Rendering;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -190,6 +192,67 @@ public class DanmakuRenderTests
             using Bitmap expected = HeadlessScene.Render(whole, TimeSpan.FromSeconds(seconds));
             using Bitmap actual = HeadlessScene.Render(split, TimeSpan.FromSeconds(seconds));
             HeadlessScene.AssertSameFrame(expected, actual);
+        }
+    }
+
+    // Beutl takes up font files as they come and go, so the comments' font can be installed while the preview shows
+    // them. The shown frame is then drawn again, and the comments must sit where a new render puts them, not where the
+    // font that stood in for the missing one put them.
+    [Test]
+    public void CommentsInAFontInstalledWhileShownArePlacedForThatFont()
+    {
+        HeadlessScene.EnsureAvailable();
+        string? file = new FontConfig().FontDirectories
+            .Where(Directory.Exists)
+            .SelectMany(FontManager.EnumerateFontCandidates)
+            .FirstOrDefault(path => Path.GetFileName(path).StartsWith("NotoSansJP", StringComparison.OrdinalIgnoreCase));
+        if (file == null)
+            Assert.Ignore("Noto Sans JP is not installed.");
+
+        var config = new FontConfig();
+        config.FontDirectories.Clear();
+        var fonts = new FontManager(config);
+        DanmakuDrawable drawable = CreateDrawable("""
+            1.0	red	あとから入るフォントのコメント
+            1.0	ue blue	上に固定
+            """);
+        drawable.FontFamily.Value = new FontFamily("Noto Sans JP");
+        Scene scene = HeadlessScene.Create((drawable, TimeSpan.FromSeconds(10)));
+        TimeSpan time = TimeSpan.FromSeconds(2);
+
+        (Bitmap before, Bitmap redrawn, Bitmap expected) = RenderThread.Dispatcher.Invoke(() =>
+        {
+            using var shown = new SceneRenderer(scene, new SceneRenderServices(fonts), RenderIntent.Delivery);
+            Bitmap first = HeadlessScene.Render(shown, time);
+            fonts.AddFont(new MemoryStream(File.ReadAllBytes(file)));
+            Bitmap again = HeadlessScene.Render(shown, time);
+            using var fresh = new SceneRenderer(scene, new SceneRenderServices(fonts), RenderIntent.Delivery);
+            return (first, again, HeadlessScene.Render(fresh, time));
+        });
+
+        using (before)
+        using (redrawn)
+        using (expected)
+        {
+            Assert.That(CountDifferent(before, expected), Is.GreaterThan(1000), "Installing the font changes the frame.");
+            HeadlessScene.AssertSameFrame(expected, redrawn);
+        }
+
+        static int CountDifferent(Bitmap a, Bitmap b)
+        {
+            int count = 0;
+            for (int y = 0; y < a.Height; y++)
+            {
+                ReadOnlySpan<byte> rowA = a.GetRow(y);
+                ReadOnlySpan<byte> rowB = b.GetRow(y);
+                for (int x = 0; x < a.Width; x++)
+                {
+                    if (!rowA.Slice(x * 4, 4).SequenceEqual(rowB.Slice(x * 4, 4)))
+                        count++;
+                }
+            }
+
+            return count;
         }
     }
 }
