@@ -13,7 +13,9 @@ namespace Beutl.Extensions.Danmaku.Mcp;
 
 /// <summary>
 /// Gives AI agents tools on Beutl's live MCP endpoint to read, edit, import, download and export the comments of
-/// the danmaku objects in the scene of the selected editor tab. Every change is one undoable edit, as in the tool tab.
+/// the danmaku objects in a scene: during a turn of a Beutl Agent thread, the thread's own scene or another open
+/// scene of its project; in any other call, the selected editor tab's. Every change is one undoable edit, as in the
+/// tool tab.
 /// </summary>
 [Export]
 public sealed class DanmakuMcpToolExtension : McpToolExtension
@@ -47,8 +49,10 @@ public sealed class DanmakuMcpToolExtension : McpToolExtension
     private static readonly McpToolDefinition[] s_tools =
     [
         new(ListObjectsTool,
-            "Lists the danmaku (scrolling comment) objects in the scene of the selected Beutl editor tab, with their ids, "
-            + "timing and comment counts. Comment times count from the start of the element, shifted by timeOffsetSeconds. "
+            "Lists the danmaku (scrolling comment) objects of a scene in Beutl, with their ids, timing and comment counts. "
+            + "The scene, which the other danmaku tools use too, is, during a turn of your Agent thread, the thread's own "
+            + "scene or another open scene of its project; in any other call, the selected editor tab's. "
+            + "Comment times count from the start of the element, shifted by timeOffsetSeconds. "
             + "originalDurationSeconds is the element length at which the last comment has left the screen.")
         {
             Title = "List danmaku objects",

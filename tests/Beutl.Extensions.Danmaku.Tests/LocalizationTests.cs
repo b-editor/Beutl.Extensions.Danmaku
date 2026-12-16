@@ -16,8 +16,9 @@ namespace Beutl.Extensions.Danmaku.Tests;
 
 public class LocalizationTests
 {
+    // The languages the extension translates. Beutl's other languages read the neutral English text.
     private static IEnumerable<CultureInfo> TranslatedCultures => LocalizeService.Instance.SupportedCultures()
-        .Where(culture => culture.TwoLetterISOLanguageName != "en");
+        .Where(culture => culture.TwoLetterISOLanguageName is "ja" or "zh" or "ko" or "es");
 
     [TestCaseSource(nameof(TranslatedCultures))]
     public void TranslationsCoverEveryResourceAndPreserveFormatArguments(CultureInfo culture)
