@@ -6,9 +6,9 @@
 
 ## 表示言語
 
-Beutl本体と同じく、英語・日本語・簡体字中国語・韓国語・スペイン語に対応しています。Beutl本体の表示言語に従い、起動時に表示言語が決まります。スペイン語は地域別の設定にも対応し、それ以外の未対応言語では英語を表示します。コメントの本文や、ファイル内の時刻・コマンドの形式は表示言語に依存しません。
+英語・日本語・簡体字中国語・韓国語・スペイン語に対応しています。Beutl本体の表示言語に従い、起動時に表示言語が決まります。スペイン語は地域別の設定にも対応し、それ以外の未対応言語では英語を表示します。コメントの本文や、ファイル内の時刻・コマンドの形式は表示言語に依存しません。
 
-The extension supports the same languages as Beutl: English, Japanese, Simplified Chinese, Korean, and Spanish. It follows Beutl's display language at startup, including regional Spanish settings. Other languages fall back to English. Comment text and the time/command syntax in files are preserved across languages.
+The extension supports English, Japanese, Simplified Chinese, Korean, and Spanish. It follows Beutl's display language at startup, including regional Spanish settings. Other languages fall back to English. Comment text and the time/command syntax in files are preserved across languages.
 
 ## 使い方
 
@@ -104,7 +104,7 @@ The extension supports the same languages as Beutl: English, Japanese, Simplifie
 
 ## AIエージェントから使う（MCP）
 
-Beutlの設定「AIエージェント」で `beutl-agent` MCPサーバーを入れると、AIエージェントが次のツールでコメントを扱えます。ツールは起動中のBeutlで選択しているエディタタブのシーンに対して動き、編集はタブでの編集と同じく1回ずつ「元に戻す」で戻せます。
+Beutlの設定「AIエージェント」で `beutl-agent` MCPサーバーを入れると、AIエージェントが次のツールでコメントを扱えます。ツールが対象にするシーンは、BeutlのAgentスレッドのターン中の呼び出しではそのスレッド自身のシーン（開いていなければ、同じプロジェクトで開いている別のシーン）、それ以外の呼び出しでは選択しているエディタタブのシーンです。編集はタブでの編集と同じく1回ずつ「元に戻す」で戻せます。
 
 | ツール | 内容 |
 | --- | --- |
@@ -126,7 +126,7 @@ Beutlの設定「AIエージェント」で `beutl-agent` MCPサーバーを入�
 
 表示用の文字列は `src/Beutl.Extensions.Danmaku/Properties/Strings.resx`（英語）と `Strings.ja.resx`、`Strings.zh-CN.resx`、`Strings.ko-KR.resx`、`Strings.es.resx` で管理します。新しい言語は同じキーを持つ `Strings.<言語コード>.resx` を追加してください。`{0}` などの書式引数は翻訳先でも保持します。文字列のC#クラスと翻訳リソースのDLLはビルド時に自動生成されます。
 
-`Beutl.Extensibility.Sdk` 2.0.0-preview.20 と .NET 11 SDK でビルドします。
+`Beutl.Extensibility.Sdk` 2.0.0-preview.21 と .NET 11 SDK でビルドします。
 
 ```bash
 dotnet build src/Beutl.Extensions.Danmaku
@@ -136,7 +136,7 @@ dotnet build src/Beutl.Extensions.Danmaku
 dotnet test tests/Beutl.Extensions.Danmaku.Tests
 ```
 
-テストには、パーサーとレイアウトの単体テスト、Beutlの `SceneRenderer` でシーンをヘッドレスに描画して画素を確認するテスト、Avaloniaのヘッドレス環境でツールタブを操作するテストがあります。UIテストはBeutl本体と同じ `FluentAvaloniaTheme` と `Beutl.Controls/Styles.axaml` を読み込み、本体の対応言語一覧を使って5言語とダーク・ライトテーマで描画します。描画した画像は `bin/Debug/net11.0/rendered/` に保存されます。ダウンロードのテストは偽のHTTP応答と偽の yt-dlp で動き、ネットワークを使いません。
+テストには、パーサーとレイアウトの単体テスト、Beutlの `SceneRenderer` でシーンをヘッドレスに描画して画素を確認するテスト、Avaloniaのヘッドレス環境でツールタブを操作するテストがあります。UIテストはBeutl本体と同じ `FluentAvaloniaTheme` と `Beutl.Controls/Styles.axaml` を読み込み、本体の対応言語一覧を使って本体の各言語（翻訳のない言語は英語表示）とダーク・ライトテーマで描画します。描画した画像は `bin/Debug/net11.0/rendered/` に保存されます。ダウンロードのテストは偽のHTTP応答と偽の yt-dlp で動き、ネットワークを使いません。
 
 実際のサイトから取得するテストは、URLを環境変数で渡したときだけ動きます。
 
