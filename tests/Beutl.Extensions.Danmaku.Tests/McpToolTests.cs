@@ -80,7 +80,7 @@ public class McpToolTests
     [Test]
     public async Task EveryToolAnswersWithoutAnEditorOnAThreadPoolThread()
     {
-        string path = Path.Combine(Path.GetTempPath(), "danmaku-no-editor.txt");
+        string path = Path.Combine(Path.GetTempPath(), $"danmaku-no-editor-{Guid.NewGuid():N}.txt");
         var calls = new (string Tool, object Arguments)[]
         {
             (DanmakuMcpToolExtension.ListObjectsTool, new { }),
