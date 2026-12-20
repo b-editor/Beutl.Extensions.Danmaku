@@ -108,13 +108,15 @@ Beutlの設定「AIエージェント」で `beutl-agent` MCPサーバーを入�
 
 | ツール | 内容 |
 | --- | --- |
-| `danmaku.list_objects` | シーン内のコメント弾幕オブジェクトと、そのID・時刻・件数・オリジナルの長さを返します。 |
-| `danmaku.read_comments` | コメントを時刻順に返します。本文や時刻の範囲で絞り込み、件数を区切って読めます。 |
-| `danmaku.edit_comments` | 番号を指定した削除・変更と、コメントの追加をまとめて1回の編集で行います。 |
-| `danmaku.import_file` | コメントファイルを取り込みます。置き換えか追加かを選べます。 |
-| `danmaku.download_comments` | 動画のURLからコメントをダウンロードして取り込みます。 |
-| `danmaku.export_file` | コメントをテキスト形式で書き出します。同じ名前のファイルがあるときは、上書きを指定しない限り書き出しません。 |
+| `Beutl.Extensions.Danmaku.list_objects` | シーン内のコメント弾幕オブジェクトと、そのID・時刻・件数・オリジナルの長さを返します。 |
+| `Beutl.Extensions.Danmaku.read_comments` | コメントを時刻順に返します。本文や時刻の範囲で絞り込み、件数を区切って読めます。 |
+| `Beutl.Extensions.Danmaku.edit_comments` | 番号を指定した削除・変更と、コメントの追加をまとめて1回の編集で行います。 |
+| `Beutl.Extensions.Danmaku.import_file` | コメントファイルを取り込みます。置き換えか追加かを選べます。 |
+| `Beutl.Extensions.Danmaku.download_comments` | 動画のURLからコメントをダウンロードして取り込みます。 |
+| `Beutl.Extensions.Danmaku.export_file` | コメントをテキスト形式で書き出します。同じ名前のファイルがあるときは、上書きを指定しない限り書き出しません。 |
 
+- ツール名はパッケージID付きで一覧に出ます。エージェントはBeutlのツール一覧（`tools/list`）か `get_started` に出る名前で呼び出してください。
+- エディタを介さずに動くMCPサーバーにはシーンがないため、ツールはエラーを返します。起動中のBeutlのシーンを操作するときは、そのBeutlの `instanceId` を指定して呼び出してください。
 - シーンにコメント弾幕オブジェクトが1つだけなら、IDを省略できます。
 - ユーザーがドラッグなどの操作をしている間は、その操作が終わるまで編集を待ちます。
 
@@ -126,7 +128,7 @@ Beutlの設定「AIエージェント」で `beutl-agent` MCPサーバーを入�
 
 表示用の文字列は `src/Beutl.Extensions.Danmaku/Properties/Strings.resx`（英語）と `Strings.ja.resx`、`Strings.zh-CN.resx`、`Strings.ko-KR.resx`、`Strings.es.resx` で管理します。新しい言語は同じキーを持つ `Strings.<言語コード>.resx` を追加してください。`{0}` などの書式引数は翻訳先でも保持します。文字列のC#クラスと翻訳リソースのDLLはビルド時に自動生成されます。
 
-`Beutl.Extensibility.Sdk` 2.0.0-preview.21 と .NET 11 SDK でビルドします。
+`Beutl.Extensibility.Sdk` 2.0.0-preview.22 と .NET 11 SDK でビルドします。
 
 ```bash
 dotnet build src/Beutl.Extensions.Danmaku

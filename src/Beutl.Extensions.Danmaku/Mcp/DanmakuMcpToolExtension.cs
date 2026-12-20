@@ -20,12 +20,16 @@ namespace Beutl.Extensions.Danmaku.Mcp;
 [Export]
 public sealed class DanmakuMcpToolExtension : McpToolExtension
 {
-    internal const string ListObjectsTool = "danmaku.list_objects";
-    internal const string ReadCommentsTool = "danmaku.read_comments";
-    internal const string EditCommentsTool = "danmaku.edit_comments";
-    internal const string ImportFileTool = "danmaku.import_file";
-    internal const string DownloadTool = "danmaku.download_comments";
-    internal const string ExportFileTool = "danmaku.export_file";
+    // Beutl lists a tool as <package ID>.<name> unless the declared name already starts with the package ID, so the
+    // names are declared in the listed form and the texts below can name the tools an agent sees.
+    private const string ToolPrefix = "Beutl.Extensions.Danmaku.";
+
+    internal const string ListObjectsTool = ToolPrefix + "list_objects";
+    internal const string ReadCommentsTool = ToolPrefix + "read_comments";
+    internal const string EditCommentsTool = ToolPrefix + "edit_comments";
+    internal const string ImportFileTool = ToolPrefix + "import_file";
+    internal const string DownloadTool = ToolPrefix + "download_comments";
+    internal const string ExportFileTool = ToolPrefix + "export_file";
 
     private const int DefaultLimit = 100;
     private const int MaxLimit = 1000;
@@ -33,10 +37,10 @@ public sealed class DanmakuMcpToolExtension : McpToolExtension
     // How long an edit waits for the user to finish a drag or another gesture in the editor.
     private static readonly TimeSpan s_editSessionWait = TimeSpan.FromSeconds(10);
 
-    private const string IdProperty = """
+    private const string IdProperty = $$"""
         "id": {
           "type": "string",
-          "description": "The id of the danmaku object, or of the element that holds it, as danmaku.list_objects returns. May be omitted when the scene has exactly one danmaku object."
+          "description": "The id of the danmaku object, or of the element that holds it, as {{ListObjectsTool}} returns. May be omitted when the scene has exactly one danmaku object."
         }
         """;
 
@@ -60,7 +64,7 @@ public sealed class DanmakuMcpToolExtension : McpToolExtension
         },
         new(ReadCommentsTool,
             "Reads the comments of a danmaku object, sorted by time. Filter by text or by time range and page with offset "
-            + "and limit. Each comment's index is its position in the whole list, which danmaku.edit_comments takes; "
+            + "and limit. Each comment's index is its position in the whole list, which " + EditCommentsTool + " takes; "
             + "indices change after every edit, so read again before the next edit by index.",
             Schema($$"""
                 {
@@ -82,7 +86,7 @@ public sealed class DanmakuMcpToolExtension : McpToolExtension
         },
         new(EditCommentsTool,
             "Edits the comments of a danmaku object as one undoable step: removes and updates comments by index (from "
-            + "danmaku.read_comments), then adds new ones. With clear, every existing comment is removed first. "
+            + ReadCommentsTool + "), then adds new ones. With clear, every existing comment is removed first. "
             + "Times are in seconds from the start of the element (before timeOffsetSeconds). Returns the indices of the added comments.",
             Schema($$"""
                 {
@@ -131,7 +135,7 @@ public sealed class DanmakuMcpToolExtension : McpToolExtension
         new(ImportFileTool,
             "Imports a comment file into a danmaku object as one undoable step. Reads niconico XML (<chat vpos=…>), "
             + "JSON (including yt-dlp's *.comments.json and *.live_chat.json) and the tab-separated text format that "
-            + "danmaku.export_file writes. mode replace (the default) replaces the comments; append adds to them.",
+            + ExportFileTool + " writes. mode replace (the default) replaces the comments; append adds to them.",
             Schema($$"""
                 {
                   "type": "object",
@@ -171,7 +175,7 @@ public sealed class DanmakuMcpToolExtension : McpToolExtension
         },
         new(ExportFileTool,
             "Writes the comments of a danmaku object to a file in the tab-separated text format (UTF-8 with a BOM), "
-            + "which danmaku.import_file and the Danmaku tab read back. An existing file is kept unless overwrite is true.",
+            + "which " + ImportFileTool + " and the Danmaku tab read back. An existing file is kept unless overwrite is true.",
             Schema($$"""
                 {
                   "type": "object",
@@ -207,6 +211,9 @@ public sealed class DanmakuMcpToolExtension : McpToolExtension
     public override string Name => "Danmaku MCP tools";
 
     public override string DisplayName => Strings.Danmaku;
+
+    public override string? Capabilities =>
+        "Reads, edits, imports, downloads and exports the comments of the danmaku objects of the scene open in the Beutl editor.";
 
     public override IReadOnlyList<McpToolDefinition> Tools => s_tools;
 
@@ -478,12 +485,22 @@ public sealed class DanmakuMcpToolExtension : McpToolExtension
     /// Runs an edit once the user has finished any gesture in progress, so it gets its own undo entry instead of
     /// joining theirs.
     /// </summary>
-    private static async Task<McpToolResult> EditAsync(
+    private static Task<McpToolResult> EditAsync(
+        McpToolCall call, CancellationToken cancellationToken, Func<Scene, HistoryManager, McpToolResult> edit)
+    {
+        // The MCP server that runs without the editor has no UI thread to ask about, so this is checked first.
+        if (call.EditorContext == null)
+            throw NoEditor();
+
+        return EditInEditorAsync(call, cancellationToken, edit);
+    }
+
+    private static async Task<McpToolResult> EditInEditorAsync(
         McpToolCall call, CancellationToken cancellationToken, Func<Scene, HistoryManager, McpToolResult> edit)
     {
         // The history must be used on the UI thread, where the call starts but an await may not return.
         if (!Dispatcher.UIThread.CheckAccess())
-            return await Dispatcher.UIThread.InvokeAsync(() => EditAsync(call, cancellationToken, edit));
+            return await Dispatcher.UIThread.InvokeAsync(() => EditInEditorAsync(call, cancellationToken, edit));
 
         if (call.EditorContext?.GetService(typeof(HistoryManager)) is not HistoryManager history)
             throw NoEditor();
@@ -513,7 +530,9 @@ public sealed class DanmakuMcpToolExtension : McpToolExtension
         return call.EditorContext?.GetService(typeof(Scene)) as Scene ?? throw NoEditor();
     }
 
-    private static ToolException NoEditor() => new("Open a scene in the Beutl editor first.");
+    private static ToolException NoEditor() => new(
+        "Open a scene in the Beutl editor first, and call this tool through that editor (pass its instanceId): "
+        + "the MCP server that runs without the editor has no scene.");
 
     internal static IEnumerable<DanmakuDrawable> FindDrawables(IHierarchical node)
     {
