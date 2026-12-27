@@ -7,6 +7,8 @@ using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Extensibility;
 using Beutl.Extensions.Danmaku.Comments;
 using Beutl.Extensions.Danmaku.Editing;
@@ -593,6 +595,28 @@ public class DanmakuTabViewTests
         Assert.That(f.Context.OpenRequests.Distinct().Single(), Is.SameAs(tab));
         Assert.That(tab.Target.Value, Is.SameAs(other));
         tab.Dispose();
+    }
+
+    [AvaloniaTest]
+    public void ElementPanelShowsTheCommentsAsAFieldThatOpensTheToolTab()
+    {
+        using var f = new EditorFixture();
+        (_, Control control) = CreateCommentEditor(f.Drawable, new Visitor(f.Context));
+        Window window = Show(new PropertyFieldsPanel { Children = { control } });
+
+        // The box is the whole row, as Beutl's own fields are, without the margin of a row with a name on its left.
+        Assert.That(control.Margin, Is.EqualTo(default(Thickness)));
+        Assert.That(Find<PropertyFieldPanel>(control), Has.Length.EqualTo(1));
+        Assert.That(Find<TextBlock>(control).Select(t => t.Text), Is.SupersetOf(new[] { "コメント", "3 件", "編集" }));
+        Button open = Find<Button>(control).Single();
+        Assert.That(open.Bounds.Width, Is.EqualTo(control.Bounds.Width - 2).Within(0.5));
+
+        Click(open);
+
+        var tab = (DanmakuTabViewModel)f.Context.OpenRequests.Single();
+        Assert.That(tab.Target.Value, Is.SameAs(f.Drawable));
+        tab.Dispose();
+        window.Close();
     }
 
     // Stands in for the property panel: answers IEditorContext with the fake editor.

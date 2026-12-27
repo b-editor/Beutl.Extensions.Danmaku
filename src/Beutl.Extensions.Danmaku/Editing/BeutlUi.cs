@@ -10,9 +10,8 @@ using FluentIcons.Common;
 namespace Beutl.Extensions.Danmaku.Editing;
 
 /// <summary>
-/// Builds controls that look like Beutl's own tool tabs. Extensions cannot reference Beutl.Controls, so its
-/// ToolTabBar and styles are rebuilt here from the same theme resources and style classes, which Beutl provides
-/// at run time.
+/// Builds controls that look like Beutl's own tool tabs. Its ToolTabBar and styles are rebuilt here from the same
+/// theme resources and style classes, which Beutl provides at run time.
 /// </summary>
 internal static class BeutlUi
 {
