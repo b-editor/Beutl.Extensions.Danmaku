@@ -560,6 +560,8 @@ public sealed class DanmakuTabView : UserControl
     {
         TextBox url = TextField("URL", new TextBox { PlaceholderText = Strings.SourceUrlHint });
         url[!TextBox.TextProperty] = new Binding("Url.Value") { Mode = BindingMode.TwoWay };
+        // Beutl moves the focus on when Enter is pressed in a text box, and would take the key from the download.
+        TextBoxAttachment.SetEnterDownBehavior(url, TextBoxAttachment.EnterBehaviorMode.None);
         url.KeyDown += async (_, e) =>
         {
             if (e.Key == Key.Enter && ViewModel is { } vm)

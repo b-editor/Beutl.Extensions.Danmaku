@@ -273,6 +273,22 @@ public class DanmakuTabViewTests
     }
 
     [AvaloniaTest]
+    public void EnterInTheUrlStartsTheDownload()
+    {
+        using var f = new EditorFixture();
+        (Window window, DanmakuTabView view) = Open(f);
+        Click(ByTip(view, Strings.ImportComments));
+        TextBox url = Find<TextBox>(view).Single(t => t.Tag as string == "URL");
+        url.Focus();
+        url.Text = "https://example.com/video";
+        Press(window, Key.Enter);
+
+        // The site is not supported, so the download ends with this instead of reaching the network.
+        Assert.That(f.ViewModel.ImportNotice.Value, Is.EqualTo(Strings.UnsupportedUrl));
+        Assert.That(url.IsFocused, Is.True, "The address can be corrected right away.");
+    }
+
+    [AvaloniaTest]
     public void ShiftEnterBreaksTheLineInTheText()
     {
         using var f = new EditorFixture();
