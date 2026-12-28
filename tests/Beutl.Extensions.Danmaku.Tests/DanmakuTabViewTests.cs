@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
@@ -96,7 +97,7 @@ public class DanmakuTabViewTests
         Find<ComboBox>(view).Single(c => c.ItemsSource is IEnumerable<string> items && items.Contains(item));
 
     private static ScrollViewer[] DetailPane(Control view) =>
-        Find<ScrollViewer>(view).Where(s => s.Content is Border b && b.Classes.Contains("options-group")).ToArray();
+        Find<ScrollViewer>(view).Where(s => s.GetVisualDescendants().OfType<FieldsPanel>().Any()).ToArray();
 
     private static void Press(Window window, Key key, RawInputModifiers modifiers = RawInputModifiers.None)
     {
@@ -151,6 +152,9 @@ public class DanmakuTabViewTests
         Assert.That(Find<ListBox>(view), Is.Empty);
         Assert.That(Find<TextBlock>(view).Select(t => t.Text), Is.SupersetOf(new[] { "コメントを取り込む", "URL", "ファイル", "既存のコメント" }));
         Assert.That(Find<TextBlock>(view).Select(t => t.Text), Does.Not.Contain("履歴"), "no history until something is imported");
+        Button download = Find<Button>(view).Single(b => b.Content as string == "ダウンロード");
+        Assert.That(download.Bounds.Height, Is.EqualTo(32), "As high as the fields.");
+        Assert.That(Find<TextBox>(view).Single(t => t.Tag as string == "URL").Bounds.Height, Is.EqualTo(32));
 
         string path = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"import-{Guid.NewGuid():N}.txt");
         File.WriteAllText(path, "1.0\t\tとりこみ");
@@ -165,7 +169,7 @@ public class DanmakuTabViewTests
         // Esc also goes back.
         f.ViewModel.OpenImportPage();
         Dispatcher.UIThread.RunJobs();
-        Find<Button>(view).Single(b => b.Content as string == "ファイルを選ぶ…").Focus();
+        Find<Button>(view).Single(b => AutomationProperties.GetName(b) == "ファイル: ファイルを選ぶ…").Focus();
         window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
         Dispatcher.UIThread.RunJobs();
         Assert.That(f.ViewModel.IsImportPageOpen.Value, Is.False);
@@ -203,7 +207,7 @@ public class DanmakuTabViewTests
         using var f = new EditorFixture();
         var view = new DanmakuTabView { DataContext = f.ViewModel };
         // Short enough that the editor cannot fit below the list.
-        var window = new Window { Width = 560, Height = 480, Content = view };
+        var window = new Window { Width = 560, Height = 400, Content = view };
         window.Show();
         f.ViewModel.SetTarget(f.Drawable);
         Dispatcher.UIThread.RunJobs();
@@ -248,6 +252,24 @@ public class DanmakuTabViewTests
 
         Assert.That(f.Texts[0], Is.EqualTo("にゅうりょく"));
         Assert.That(Find<TextBlock>(view).Select(t => t.Text), Does.Contain("にゅうりょく"), "The list shows the edit.");
+    }
+
+    [AvaloniaTest]
+    public void EnterPressesTheButtonsInTheTimeField()
+    {
+        using var f = new EditorFixture();
+        (Window window, DanmakuTabView view) = Open(f);
+        Select(view, f.ViewModel.Rows[0]);
+        List<string> pressed = [];
+        foreach (string name in new[] { Strings.SetTimeToPlayhead, Strings.SeekToTime })
+        {
+            Button button = ByTip(view, name);
+            button.Click += (_, _) => pressed.Add(name);
+            Assert.That(button.Focus(NavigationMethod.Tab), Is.True);
+            Press(window, Key.Enter);
+        }
+
+        Assert.That(pressed, Is.EqualTo(new[] { Strings.SetTimeToPlayhead, Strings.SeekToTime }));
     }
 
     [AvaloniaTest]
