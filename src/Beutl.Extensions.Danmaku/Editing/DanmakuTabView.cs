@@ -12,8 +12,10 @@ using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Beutl.Controls;
 using Beutl.Extensions.Danmaku.Comments;
 using Beutl.Extensions.Danmaku.Properties;
+using FluentIcons.Avalonia.Fluent;
 using FluentIcons.Common;
 using static Beutl.Extensions.Danmaku.Editing.BeutlUi;
 
@@ -56,6 +58,7 @@ public sealed class DanmakuTabView : UserControl
     private readonly Control _detailMulti;
     private readonly TextBlock _detailMultiText = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly Control _detailSingle;
+    private readonly Border _detailPane;
     private readonly List<TextBox> _detailFields = [];
     private readonly List<IDisposable> _subscriptions = [];
     private DanmakuTabViewModel? _viewModel;
@@ -70,6 +73,8 @@ public sealed class DanmakuTabView : UserControl
         {
             SelectionMode = SelectionMode.Multiple,
             Background = Brushes.Transparent,
+            // A row has 2 px around its fill, which starts and ends where the fields do.
+            Margin = new Thickness(Gap - 2, 0),
             ItemTemplate = new FuncDataTemplate<CommentRowViewModel>(BuildRow, supportsRecycling: true),
             [!ItemsControl.ItemsSourceProperty] = new Binding(nameof(DanmakuTabViewModel.Rows)),
         };
@@ -78,7 +83,7 @@ public sealed class DanmakuTabView : UserControl
         {
             Setters =
             {
-                new Setter(PaddingProperty, new Thickness(8, 4)),
+                new Setter(PaddingProperty, new Thickness(FieldTextInset, 4)),
                 new Setter(MinHeightProperty, 0d),
             },
         });
@@ -99,33 +104,42 @@ public sealed class DanmakuTabView : UserControl
         };
         _detailSingle = BuildDetailForm();
 
-        _body = new Grid();
-        _body.Children.Add(BuildListPane());
-        _body.Children.Add(new ScrollViewer
+        // The fields lie on the bare panel, which a line divides from the list.
+        _detailPane = new Border
         {
             IsVisible = false,
-            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
-            Content = Group(new StackPanel { Spacing = 8, Children = { _detailNone, _detailMulti, _detailSingle } }),
-        });
+            Child = new ScrollViewer
+            {
+                HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+                Content = new Panel { Margin = new Thickness(Gap), Children = { _detailNone, _detailMulti, _detailSingle } },
+            },
+        };
+        WithResource(_detailPane, Border.BorderBrushProperty, "DividerStrokeColorDefaultBrush");
+
+        _body = new Grid();
+        _body.Children.Add(BuildListPane());
+        _body.Children.Add(_detailPane);
         _body[!IsVisibleProperty] = new Binding("Target.Value") { Converter = ObjectConverters.IsNotNull };
 
-        TextBlock noTargetTitle = EmptyTitle();
-        noTargetTitle[!TextBlock.TextProperty] = new Binding("TargetMessage.Value");
-        StackPanel noTarget = EmptyState(Icon.CommentMultiple, noTargetTitle);
-        noTarget[!IsVisibleProperty] = new Binding("Target.Value") { Converter = ObjectConverters.IsNull };
+        var noTarget = new EmptyState
+        {
+            Icon = new FluentIcon { Icon = Icon.CommentMultiple },
+            [!EmptyState.TitleProperty] = new Binding("TargetMessage.Value"),
+            [!IsVisibleProperty] = new Binding("Target.Value") { Converter = ObjectConverters.IsNull },
+        };
 
         TextBlock status = Secondary();
-        status.Margin = new Thickness(0, 0, 0, 8);
+        status.Margin = new Thickness(Gap, Gap, Gap, 0);
         status[!TextBlock.TextProperty] = new Binding("Status.Value");
         status[!IsVisibleProperty] = new Binding("Status.Value") { Converter = StringConverters.IsNotNullOrEmpty };
 
-        var content = new DockPanel { Margin = new Thickness(8), LastChildFill = true };
+        var content = new DockPanel { LastChildFill = true };
         DockPanel.SetDock(status, Dock.Top);
         content.Children.Add(status);
         content.Children.Add(new Panel { Children = { _body, noTarget } });
 
         var editorPage = new DockPanel { LastChildFill = true };
-        Border bar = BuildEditorBar();
+        ToolTabBar bar = BuildEditorBar();
         DockPanel.SetDock(bar, Dock.Top);
         editorPage.Children.Add(bar);
         editorPage.Children.Add(content);
@@ -178,14 +192,15 @@ public sealed class DanmakuTabView : UserControl
         _wide = wide;
         _showDetail = showDetail;
         Control list = _body.Children[0];
-        Control detail = _body.Children[1];
+        Control detail = _detailPane;
         detail.IsVisible = showDetail;
+        _detailPane.BorderThickness = wide ? new Thickness(1, 0, 0, 0) : new Thickness(0, 1, 0, 0);
         if (wide)
         {
             _body.RowDefinitions = [];
-            _body.ColumnDefinitions = new ColumnDefinitions(showDetail ? $"*,8,{DetailWidth}" : "*,0,0");
+            _body.ColumnDefinitions = new ColumnDefinitions(showDetail ? $"*,{DetailWidth}" : "*,0");
             Grid.SetRow(detail, 0);
-            Grid.SetColumn(detail, 2);
+            Grid.SetColumn(detail, 1);
         }
         else
         {
@@ -193,9 +208,9 @@ public sealed class DanmakuTabView : UserControl
             // squeezing the list to nothing and cutting the editor off.
             _body.ColumnDefinitions = [];
             _body.RowDefinitions = showDetail
-                ? [new RowDefinition(2, GridUnitType.Star) { MinHeight = ListPaneMinHeight }, new RowDefinition(8, GridUnitType.Pixel), new RowDefinition(3, GridUnitType.Star)]
-                : new RowDefinitions("*,0,0");
-            Grid.SetRow(detail, 2);
+                ? [new RowDefinition(2, GridUnitType.Star) { MinHeight = ListPaneMinHeight }, new RowDefinition(3, GridUnitType.Star)]
+                : new RowDefinitions("*,0");
+            Grid.SetRow(detail, 1);
             Grid.SetColumn(detail, 0);
         }
 
@@ -205,7 +220,7 @@ public sealed class DanmakuTabView : UserControl
 
     // ---------------------------------------------------------------- editor page
 
-    private Border BuildEditorBar()
+    private ToolTabBar BuildEditorBar()
     {
         TextBlock count = Secondary();
         count.VerticalAlignment = VerticalAlignment.Center;
@@ -246,28 +261,31 @@ public sealed class DanmakuTabView : UserControl
         var filter = new TextBox
         {
             PlaceholderText = Strings.Filter,
-            InnerLeftContent = new FluentIcons.Avalonia.Fluent.FluentIcon { Icon = Icon.Search, FontSize = 14, Margin = new Thickness(8, 0, 0, 0), Opacity = 0.6 },
-            Margin = new Thickness(0, 0, 0, 8),
+            InnerLeftContent = new FluentIcon { Icon = Icon.Search, FontSize = 16, Margin = new Thickness(FieldTextInset - 1, 0, 0, 0), Opacity = 0.6 },
+            Margin = new Thickness(Gap),
             [!TextBox.TextProperty] = new Binding("Filter.Value") { Mode = BindingMode.TwoWay },
         };
         filter.Classes.Add("clearButton");
 
         Grid header = Columns(Secondary(Strings.Time), Secondary(Strings.Position), Secondary(Strings.Size), Secondary(Strings.Color), Secondary(Strings.Text));
-        header.Margin = new Thickness(9, 0, 9, 4);
+        header.Margin = new Thickness(Gap + FieldTextInset, 0, Gap + FieldTextInset, 4);
 
-        TextBlock emptyTitle = EmptyTitle();
-        emptyTitle[!TextBlock.TextProperty] = new Binding("EmptyMessage.Value");
         Button import = TextButton(Strings.Import, () => ViewModel?.OpenImportPage(), accent: true);
         import[!IsVisibleProperty] = new Binding("TotalCount.Value") { Converter = s_isZero };
-        StackPanel empty = EmptyState(Icon.Comment, emptyTitle, import);
-        empty[!IsVisibleProperty] = new Binding("EmptyMessage.Value") { Converter = StringConverters.IsNotNullOrEmpty };
+        var empty = new EmptyState
+        {
+            Icon = new FluentIcon { Icon = Icon.Comment },
+            Content = import,
+            [!EmptyState.TitleProperty] = new Binding("EmptyMessage.Value"),
+            [!IsVisibleProperty] = new Binding("EmptyMessage.Value") { Converter = StringConverters.IsNotNullOrEmpty },
+        };
 
         var pane = new DockPanel { LastChildFill = true };
         DockPanel.SetDock(filter, Dock.Top);
         DockPanel.SetDock(header, Dock.Top);
         pane.Children.Add(filter);
         pane.Children.Add(header);
-        pane.Children.Add(Group(new Panel { Children = { _list, empty } }, new Thickness(0)));
+        pane.Children.Add(new Panel { Children = { _list, empty } });
         return pane;
     }
 
@@ -299,17 +317,8 @@ public sealed class DanmakuTabView : UserControl
             return cell;
         }
 
-        var swatch = new Border
-        {
-            Width = 14,
-            Height = 14,
-            CornerRadius = new CornerRadius(3),
-            BorderThickness = new Thickness(1),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Center,
-            [!Border.BackgroundProperty] = new Binding(nameof(CommentRowViewModel.SwatchColor)) { Converter = s_brushConverter },
-        };
-        WithResource(swatch, Border.BorderBrushProperty, "ControlStrokeColorDefaultBrush");
+        Border swatch = Swatch();
+        swatch.HorizontalAlignment = HorizontalAlignment.Left;
 
         return Columns(
             Cell(nameof(CommentRowViewModel.TimeText), secondary: true),
@@ -321,37 +330,31 @@ public sealed class DanmakuTabView : UserControl
 
     private Control BuildDetailForm()
     {
-        Grid form = Rows();
-
-        TextBox time = Field(nameof(CommentRowViewModel.TimeText));
-        time.Width = 100;
-        AddRow(form, 0, Strings.Time, new StackPanel
+        TextBox time = TextField(Strings.Time, Field(nameof(CommentRowViewModel.TimeText)), new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 2,
+            // The middle of the last icon is 18 px from the edge of a field, and the next one 28 px before it.
+            Margin = new Thickness(2, 0, -7, 0),
             Children =
             {
-                time,
                 IconButton(Icon.ClockArrowDownload, Strings.SetTimeToPlayhead, () => WithRow(r => ViewModel?.SetTimeToPlayhead(r))),
                 IconButton(Icon.ArrowStepIn, Strings.SeekToTime, () => WithRow(r => ViewModel?.Seek(r))),
             },
         });
-        AddRow(form, 1, Strings.Position, Choice(DanmakuTabViewModel.PositionNames, nameof(CommentRowViewModel.PositionIndex)));
-        AddRow(form, 2, Strings.Size, Choice(DanmakuTabViewModel.SizeNames, nameof(CommentRowViewModel.SizeIndex)));
 
-        var palette = new WrapPanel { Orientation = Orientation.Horizontal };
+        var palette = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 0) };
         foreach ((string name, string displayName, Beutl.Media.Color color) in CommentCommands.StandardColors)
         {
             var swatch = new Border
             {
                 Width = 16,
                 Height = 16,
-                CornerRadius = new CornerRadius(3),
+                CornerRadius = new CornerRadius(4),
                 BorderThickness = new Thickness(1),
                 Background = new SolidColorBrush(Color.FromRgb(color.R, color.G, color.B)),
             };
             WithResource(swatch, Border.BorderBrushProperty, "ControlStrokeColorDefaultBrush");
-            var button = new Button { Padding = new Thickness(3), Margin = new Thickness(0, 0, 2, 2), MinWidth = 0, Content = swatch };
+            var button = new Button { MinWidth = 0, Content = swatch };
             WithResource(button, StyledElement.ThemeProperty, "ToolTabBarIconButtonTheme");
             ToolTip.SetTip(button, displayName);
             string value = name == "white" ? "" : CommentCommands.FormatColor(color);
@@ -359,27 +362,56 @@ public sealed class DanmakuTabView : UserControl
             palette.Children.Add(button);
         }
 
-        TextBox colorText = Field(nameof(CommentRowViewModel.ColorText));
-        colorText.Width = 100;
+        Border current = Swatch();
+        current.Margin = new Thickness(Gap, 0, 0, 0);
+        TextBox colorText = TextField(Strings.Color, Field(nameof(CommentRowViewModel.ColorText)), current);
         colorText.PlaceholderText = Strings.ColorWhite;
-        colorText.HorizontalAlignment = HorizontalAlignment.Left;
         ToolTip.SetTip(colorText, Strings.ColorInputHint);
-        AddRow(form, 3, Strings.Color, new StackPanel { Spacing = 2, Children = { palette, colorText } }, alignTop: true);
 
         TextBox text = Field(nameof(CommentRowViewModel.Text));
-        text.TextWrapping = TextWrapping.Wrap;
-        text.MinHeight = 56;
+        text.MinHeight = 40;
         ToolTip.SetTip(text, Strings.NewLineHint);
-        AddRow(form, 4, Strings.Text, text, alignTop: true);
-        return form;
+
+        return new FieldsPanel
+        {
+            Children =
+            {
+                FillRow(time),
+                ChoiceField(Strings.Position, Choice(DanmakuTabViewModel.PositionNames, nameof(CommentRowViewModel.PositionIndex))),
+                ChoiceField(Strings.Size, Choice(DanmakuTabViewModel.SizeNames, nameof(CommentRowViewModel.SizeIndex))),
+                FillRow(colorText),
+                FillRow(palette),
+                FillRow(MultilineField(Strings.Text, text)),
+            },
+        };
+    }
+
+    private static Control FillRow(Control field)
+    {
+        FieldsPanel.SetFillsRow(field, true);
+        return field;
     }
 
     private static ComboBox Choice(IReadOnlyList<string> items, string path) => new()
     {
         ItemsSource = items,
-        MinWidth = 120,
         [!Avalonia.Controls.Primitives.SelectingItemsControl.SelectedIndexProperty] = new Binding(path) { Mode = BindingMode.TwoWay },
     };
+
+    // The colour of a comment, as in its row of the list and at the end of its field.
+    private static Border Swatch()
+    {
+        var swatch = new Border
+        {
+            Width = 14,
+            Height = 14,
+            CornerRadius = new CornerRadius(4),
+            BorderThickness = new Thickness(1),
+            VerticalAlignment = VerticalAlignment.Center,
+            [!Border.BackgroundProperty] = new Binding(nameof(CommentRowViewModel.SwatchColor)) { Converter = s_brushConverter },
+        };
+        return WithResource(swatch, Border.BorderBrushProperty, "ControlStrokeColorDefaultBrush");
+    }
 
     private void WithRow(Action<CommentRowViewModel> action)
     {
@@ -523,8 +555,7 @@ public sealed class DanmakuTabView : UserControl
 
     private Control BuildImportPage()
     {
-        var url = new TextBox { PlaceholderText = Strings.SourceUrlHint };
-        url.Classes.Add("clearButton");
+        TextBox url = TextField("URL", new TextBox { PlaceholderText = Strings.SourceUrlHint });
         url[!TextBox.TextProperty] = new Binding("Url.Value") { Mode = BindingMode.TwoWay };
         url.KeyDown += async (_, e) =>
         {
@@ -536,47 +567,47 @@ public sealed class DanmakuTabView : UserControl
         };
         Button download = TextButton(Strings.Download, async () => await (ViewModel?.DownloadAsync() ?? Task.CompletedTask), accent: true);
         download[!IsEnabledProperty] = new Binding("IsDownloading.Value") { Converter = BoolConverters.Not };
-        var urlRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
+        // As high as the field beside it. Japanese text has high lines, which a button grows with.
+        download.Padding = new Thickness(FieldTextInset, 0);
+        download.VerticalContentAlignment = VerticalAlignment.Center;
+        WithResource(download, HeightProperty, "PropertyFieldHeight");
+        var urlRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = Gap };
         Grid.SetColumn(download, 1);
         urlRow.Children.Add(url);
         urlRow.Children.Add(download);
 
-        Button file = TextButton(Strings.ChooseFile, ImportAsync);
-        file.HorizontalAlignment = HorizontalAlignment.Left;
+        Border file = ButtonField(Strings.File, Strings.ChooseFile, Icon.FolderOpen, ImportAsync);
         ToolTip.SetTip(file, Strings.FileFormats);
 
-        var mode = new ComboBox
+        Border mode = ChoiceField(Strings.ExistingComments, new ComboBox
         {
             ItemsSource = new[] { Strings.Replace, Strings.Append },
-            MinWidth = 140,
             [!Avalonia.Controls.Primitives.SelectingItemsControl.SelectedIndexProperty] = new Binding("ReplaceOnImport.Value") { Mode = BindingMode.TwoWay, Converter = ReplaceModeConverter.Instance },
-        };
+        });
 
-        Grid sources = Rows();
-        AddRow(sources, 0, "URL", urlRow);
-        AddRow(sources, 1, Strings.File, file);
-        AddRow(sources, 2, Strings.ExistingComments, mode);
-
+        // What is wrong, below the fields and under their names.
         TextBlock notice = Secondary();
+        notice.Margin = new Thickness(FieldTextInset, -4, FieldTextInset, 0);
         WithResource(notice, TextBlock.ForegroundProperty, "SystemFillColorCriticalBrush");
         notice[!TextBlock.TextProperty] = new Binding("ImportNotice.Value");
         notice[!IsVisibleProperty] = new Binding("ImportNotice.Value") { Converter = StringConverters.IsNotNullOrEmpty };
 
-        TextBlock historyTitle = new() { Text = Strings.History, [!IsVisibleProperty] = new Binding("ImportJobs.Count") { Converter = s_isPositive } };
-        var jobs = new ItemsControl
-        {
-            // Rows draw a separator above themselves; the first one tucks under the group's border.
-            Margin = new Thickness(0, -1, 0, 0),
-            ItemTemplate = new FuncDataTemplate<ImportJobViewModel>(BuildJob, supportsRecycling: false),
-            [!ItemsControl.ItemsSourceProperty] = new Binding(nameof(DanmakuTabViewModel.ImportJobs)),
-        };
-        Border history = Group(jobs, new Thickness(0));
+        Border history = Section(
+            new ItemsControl
+            {
+                ItemTemplate = new FuncDataTemplate<ImportJobViewModel>(BuildJob, supportsRecycling: false),
+                [!ItemsControl.ItemsSourceProperty] = new Binding(nameof(DanmakuTabViewModel.ImportJobs)),
+            },
+            Strings.History);
         history[!IsVisibleProperty] = new Binding("ImportJobs.Count") { Converter = s_isPositive };
 
         return BuildPage(Strings.ImportComments, new StackPanel
         {
-            Spacing = 12,
-            Children = { Group(sources), notice, historyTitle, history },
+            Children =
+            {
+                Section(new StackPanel { Spacing = Gap, Children = { urlRow, file, mode, notice } }, first: true),
+                history,
+            },
         });
     }
 
@@ -588,7 +619,7 @@ public sealed class DanmakuTabView : UserControl
         Grid.SetColumn(titleText, 1);
         row.Children.Add(IconButton(Icon.ArrowLeft, Strings.BackShortcut, () => ViewModel?.CloseImportPage()));
         row.Children.Add(titleText);
-        Border bar = ToolBar(row);
+        ToolTabBar bar = ToolBar(row);
 
         var page = new DockPanel { LastChildFill = true };
         DockPanel.SetDock(bar, Dock.Top);
@@ -596,7 +627,7 @@ public sealed class DanmakuTabView : UserControl
         page.Children.Add(new ScrollViewer
         {
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
-            Content = new Border { Padding = new Thickness(8), Child = content },
+            Content = content,
         });
         page.KeyDown += (_, e) =>
         {
@@ -620,7 +651,7 @@ public sealed class DanmakuTabView : UserControl
             Spacing = 2,
             Children =
             {
-                new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, [!TextBlock.TextProperty] = new Binding(nameof(ImportJobViewModel.Title)) },
+                new TrimmedTextBlock { [!TextBlock.TextProperty] = new Binding(nameof(ImportJobViewModel.Title)) },
                 caption,
                 message,
                 new ProgressBar { IsIndeterminate = true, Margin = new Thickness(0, 4, 0, 0), [!IsVisibleProperty] = new Binding(nameof(ImportJobViewModel.IsRunning)) },
@@ -629,9 +660,9 @@ public sealed class DanmakuTabView : UserControl
 
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 8 };
         row.Children.Add(details);
-        Border pill = StatePill(job);
-        Grid.SetColumn(pill, 1);
-        row.Children.Add(pill);
+        StatusLabel state = StateLabel(job);
+        Grid.SetColumn(state, 1);
+        row.Children.Add(state);
         if (job.CanCancel)
         {
             Button cancel = IconButton(Icon.Dismiss, Strings.Cancel, job.Cancel);
@@ -641,35 +672,24 @@ public sealed class DanmakuTabView : UserControl
             row.Children.Add(cancel);
         }
 
-        var item = new Border { Padding = new Thickness(12), BorderThickness = new Thickness(0, 1, 0, 0), Child = row };
-        return WithResource(item, Border.BorderBrushProperty, "DividerStrokeColorDefaultBrush");
+        row.Margin = new Thickness(0, 4, 0, 8);
+        return row;
     }
 
-    // The coloured state label of Beutl's lists (the proxies tab, for one).
-    private static Border StatePill(ImportJobViewModel job)
+    private static StatusLabel StateLabel(ImportJobViewModel job)
     {
-        var text = new TextBlock { FontSize = 12 };
-        var pill = new Border
-        {
-            Padding = new Thickness(8, 3),
-            CornerRadius = new CornerRadius(4),
-            VerticalAlignment = VerticalAlignment.Top,
-            Child = text,
-        };
-        IDisposable? background = null;
+        // As high as the first line of the row, which it says the state of.
+        var label = new StatusLabel { VerticalAlignment = VerticalAlignment.Top };
 
         void Update()
         {
-            (string label, string key) = job.State switch
+            (label.Text, label.Kind) = job.State switch
             {
-                ImportJobState.Running => (Strings.StateDownloading, "SubtleFillColorSecondaryBrush"),
-                ImportJobState.Succeeded => (Strings.StateCompleted, "SystemFillColorSuccessBackgroundBrush"),
-                ImportJobState.Failed => (Strings.StateFailed, "SystemFillColorCriticalBackgroundBrush"),
-                _ => (Strings.StateCanceled, "SystemFillColorCautionBackgroundBrush"),
+                ImportJobState.Running => (Strings.StateDownloading, StatusLabelKind.Accent),
+                ImportJobState.Succeeded => (Strings.StateCompleted, StatusLabelKind.Success),
+                ImportJobState.Failed => (Strings.StateFailed, StatusLabelKind.Critical),
+                _ => (Strings.StateCanceled, StatusLabelKind.Neutral),
             };
-            text.Text = label;
-            background?.Dispose();
-            background = pill.Bind(Border.BackgroundProperty, pill.GetResourceObservable(key));
         }
 
         Update();
@@ -678,7 +698,7 @@ public sealed class DanmakuTabView : UserControl
             if (e.PropertyName == nameof(ImportJobViewModel.State))
                 Update();
         };
-        return pill;
+        return label;
     }
 
     // ---------------------------------------------------------------- files
