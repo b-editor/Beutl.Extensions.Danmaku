@@ -255,6 +255,24 @@ public class DanmakuTabViewTests
     }
 
     [AvaloniaTest]
+    public void EnterPressesTheButtonsInTheTimeField()
+    {
+        using var f = new EditorFixture();
+        (Window window, DanmakuTabView view) = Open(f);
+        Select(view, f.ViewModel.Rows[0]);
+        List<string> pressed = [];
+        foreach (string name in new[] { Strings.SetTimeToPlayhead, Strings.SeekToTime })
+        {
+            Button button = ByTip(view, name);
+            button.Click += (_, _) => pressed.Add(name);
+            Assert.That(button.Focus(NavigationMethod.Tab), Is.True);
+            Press(window, Key.Enter);
+        }
+
+        Assert.That(pressed, Is.EqualTo(new[] { Strings.SetTimeToPlayhead, Strings.SeekToTime }));
+    }
+
+    [AvaloniaTest]
     public void ShiftEnterBreaksTheLineInTheText()
     {
         using var f = new EditorFixture();
