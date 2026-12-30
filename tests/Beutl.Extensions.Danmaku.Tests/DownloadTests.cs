@@ -130,7 +130,7 @@ public class DownloadTests
     }
 
     [Test]
-    public void YtDlpFailureCarriesItsErrorLine()
+    public async Task YtDlpFailureCarriesItsErrorLine()
     {
         string script = FakeYtDlp("""
             echo "WARNING: something minor" >&2
@@ -139,7 +139,7 @@ public class DownloadTests
             """);
         var source = new CommentSource(CommentSite.Niconico, "https://www.nicovideo.jp/watch/sm1", "sm1");
 
-        var ex = Assert.ThrowsAsync<CommentDownloadException>(() =>
+        var ex = await Assert.ThrowsAsync<CommentDownloadException>(() =>
             new YtDlpCommentDownloader(script).DownloadAsync(source, null, CancellationToken.None));
 
         Assert.That(ex!.Message, Does.Contain("コメントを取得できませんでした"));
@@ -147,12 +147,12 @@ public class DownloadTests
     }
 
     [Test]
-    public void YtDlpWithoutAChatReplayExplainsWhy()
+    public async Task YtDlpWithoutAChatReplayExplainsWhy()
     {
         string script = FakeYtDlp("echo 'WARNING: There are no subtitles for the requested languages' >&2");
         var source = new CommentSource(CommentSite.YouTube, "https://youtu.be/dQw4w9WgXcQ", "dQw4w9WgXcQ");
 
-        var ex = Assert.ThrowsAsync<CommentDownloadException>(() =>
+        var ex = await Assert.ThrowsAsync<CommentDownloadException>(() =>
             new YtDlpCommentDownloader(script).DownloadAsync(source, null, CancellationToken.None));
 
         Assert.That(ex!.Message, Does.Contain("チャットのリプレイがありません"));
