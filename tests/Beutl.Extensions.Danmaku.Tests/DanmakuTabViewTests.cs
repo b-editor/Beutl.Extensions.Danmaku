@@ -458,19 +458,19 @@ public class DanmakuTabViewTests
         Assert.That(DetailPane(view), Has.Length.EqualTo(1));
     }
 
-    private static IEnumerable<TestCaseData> EditorLayouts()
+    private static IEnumerable<TestCaseData<double, bool, string, string>> EditorLayouts()
     {
         foreach (CultureInfo culture in LocalizeService.Instance.SupportedCultures())
         foreach (string theme in new[] { "Dark", "Light" })
         foreach ((double width, bool beside) in new[] { (1200d, true), (500d, false) })
-            yield return new TestCaseData(width, beside, culture.Name, theme);
+            yield return new(width, beside, culture.Name, theme);
     }
 
-    private static IEnumerable<TestCaseData> HostLanguageThemes()
+    private static IEnumerable<TestCaseData<string, string>> HostLanguageThemes()
     {
         foreach (CultureInfo culture in LocalizeService.Instance.SupportedCultures())
         foreach (string theme in new[] { "Dark", "Light" })
-            yield return new TestCaseData(culture.Name, theme);
+            yield return new(culture.Name, theme);
     }
 
     [AvaloniaTest]
